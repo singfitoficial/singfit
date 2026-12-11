@@ -1,0 +1,1754 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>VozCifra — Tom Ideal em um Clique para Cantores</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        stage: {
+                            950: '#090c12',
+                            900: '#101520',
+                            850: '#151c2b',
+                            800: '#1c2436',
+                            700: '#27324a',
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.25);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(100, 116, 139, 0.45);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(100, 116, 139, 0.75);
+        }
+        @keyframes pulseRing {
+            0% { transform: scale(0.96); opacity: 0.75; }
+            70% { transform: scale(1.14); opacity: 0; }
+            100% { transform: scale(1.14); opacity: 0; }
+        }
+        .playing-ring::before {
+            content: '';
+            position: absolute;
+            inset: -4px;
+            border-radius: inherit;
+            border: 2px solid currentColor;
+            animation: pulseRing 1.3s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-stage-950 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200 selection:bg-amber-500 selection:text-slate-950">
+
+    <!-- STEP 1: CABEÇALHO COM SELETOR DE IDIOMA (PT / EN / ES), NOTAÇÃO E PEDIR MÚSICA -->
+    <header class="sticky top-0 z-40 bg-white/92 dark:bg-stage-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <!-- Marca -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center text-slate-950 shadow-md shadow-amber-500/20">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                        <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                        <line x1="12" x2="12" y1="19" y2="22"/>
+                    </svg>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="font-extrabold text-xl tracking-tight">Voz<span class="text-amber-500">Cifra</span></span>
+                        <span id="ui-badge-beta" class="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
+                            Cantores
+                        </span>
+                    </div>
+                    <p id="ui-tagline" class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">
+                        Tom ideal em um clique para quem canta
+                    </p>
+                </div>
+            </div>
+
+            <!-- Controles Globais: Idioma (PT / EN / ES), Notação (Cifra / Solfejo), Pedir Música e Tema -->
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- Seletor de Idioma do Site -->
+                <div class="flex items-center rounded-xl bg-slate-100 dark:bg-stage-800 p-1 border border-slate-200 dark:border-slate-700" role="group" aria-label="Idioma do site">
+                    <button data-lang="pt" class="lang-btn px-2.5 py-1 rounded-lg text-xs font-extrabold transition">PT</button>
+                    <button data-lang="en" class="lang-btn px-2.5 py-1 rounded-lg text-xs font-extrabold transition">EN</button>
+                    <button data-lang="es" class="lang-btn px-2.5 py-1 rounded-lg text-xs font-extrabold transition">ES</button>
+                </div>
+
+                <!-- Alternador de Notação Musical: Cifra (C, D, E) vs Solfejo (Dó, Ré, Mi) -->
+                <button id="btn-toggle-notation" class="px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 dark:bg-stage-800 dark:hover:bg-stage-700 border border-slate-200 dark:border-slate-700 transition flex items-center gap-1.5">
+                    <span id="ui-notation-prefix" class="text-slate-500 dark:text-slate-400">Notas:</span>
+                    <span id="ui-notation-value" class="text-amber-600 dark:text-amber-400 font-mono">C, D, E</span>
+                </button>
+
+                <!-- Botão Pedir Música -->
+                <button id="btn-open-request" class="px-3 py-2 rounded-xl text-xs font-extrabold bg-amber-500 hover:bg-amber-400 text-slate-950 transition shadow-sm flex items-center gap-1.5 active:scale-95">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+                    <span id="ui-request-song-btn">Pedir música</span>
+                </button>
+
+                <!-- Alternador Tema Claro / Escuro -->
+                <button id="btn-toggle-theme" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-stage-800 dark:hover:bg-stage-700 border border-slate-200 dark:border-slate-700 transition" aria-label="Alternar tema">
+                    <svg id="icon-sun" class="w-4 h-4 hidden dark:block text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+                    <svg id="icon-moon" class="w-4 h-4 block dark:hidden text-slate-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- CONTEÚDO PRINCIPAL EM ORDEM CLARA E PROGRESSIVA -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 space-y-6">
+
+        <!-- STEP 2: AJUSTE EM UM CLIQUE (CLASSIFICAÇÃO VOCAL, NOTA INICIAL, AJUSTE FINO E DIVISÃO DE VOZ) -->
+        <section class="bg-white dark:bg-stage-900 rounded-2xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-5">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div>
+                    <span id="ui-step1-kicker" class="text-[11px] font-extrabold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                        Passo 1 • Ajuste Instantâneo
+                    </span>
+                    <h2 id="ui-step1-title" class="text-lg sm:text-xl font-extrabold tracking-tight">
+                        Escolha sua voz e ouça sua nota inicial
+                    </h2>
+                    <p id="ui-step1-subtitle" class="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+                        Aperte um botão e a música se encaixa na sua faixa confortável, independente do tom original.
+                    </p>
+                </div>
+                <div id="comfort-status-pill" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-500/15 text-slate-700 dark:text-slate-300 border border-slate-500/30 self-start md:self-auto">
+                    <!-- Atualizado via JS -->
+                </div>
+            </div>
+
+            <!-- Botões Grandes de Classificação Vocal -->
+            <div id="voice-classification-grid" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                <!-- Preenchido via JS -->
+            </div>
+
+            <!-- Linha de Ação: Nota Inicial + Pico + Acorde + Ajuste Fino + Tom Atual -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-4 border-t border-slate-200 dark:border-slate-800 items-center">
+                <!-- Botões de Referência Sonora -->
+                <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <button id="btn-play-start" class="relative flex items-center justify-center gap-2.5 px-4 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm shadow-md shadow-amber-500/20 transition active:scale-95">
+                        <svg class="w-5 h-5 shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                        <div class="text-left leading-tight">
+                            <span id="ui-play-start-label" class="block">Nota Inicial</span>
+                            <span id="audio-start-readout" class="text-xs font-mono opacity-85">D4</span>
+                        </div>
+                    </button>
+
+                    <button id="btn-play-peak" class="relative flex items-center justify-center gap-2.5 px-4 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-stage-800 dark:hover:bg-stage-700 text-slate-800 dark:text-slate-100 font-bold text-sm border border-slate-200 dark:border-slate-700 transition active:scale-95">
+                        <svg class="w-4 h-4 shrink-0 text-rose-500" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                        <div class="text-left leading-tight">
+                            <span id="ui-play-peak-label" class="block text-xs">Pico Agudo</span>
+                            <span id="audio-peak-readout" class="text-xs font-mono text-rose-600 dark:text-rose-400">D5</span>
+                        </div>
+                    </button>
+
+                    <button id="btn-play-chord" class="relative flex items-center justify-center gap-2.5 px-4 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-stage-800 dark:hover:bg-stage-700 text-slate-800 dark:text-slate-100 font-bold text-sm border border-slate-200 dark:border-slate-700 transition active:scale-95">
+                        <svg class="w-4 h-4 shrink-0 text-sky-500" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+                        <div class="text-left leading-tight">
+                            <span id="ui-play-chord-label" class="block text-xs">Tom / Acorde</span>
+                            <span id="audio-chord-readout" class="text-xs font-mono text-sky-600 dark:text-sky-400">D Maior</span>
+                        </div>
+                    </button>
+                </div>
+
+                <!-- Tom Atual + Ajuste Fino Simples -->
+                <div class="lg:col-span-5 flex flex-wrap items-center justify-between gap-2 bg-slate-50 dark:bg-stage-950/80 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
+                    <div>
+                        <span id="ui-current-key-label" class="block text-[10px] uppercase tracking-wider font-bold text-slate-400">Tom Atual</span>
+                        <div class="flex items-baseline gap-1.5">
+                            <span id="current-key-readout" class="text-lg font-extrabold text-amber-500">D Maior</span>
+                            <span id="shift-readout" class="text-xs font-mono text-slate-500 dark:text-slate-400">(0 st)</span>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-1.5">
+                        <button id="btn-fewer-semitone" class="px-3 py-2 rounded-xl bg-white dark:bg-stage-800 hover:bg-slate-100 dark:hover:bg-stage-700 border border-slate-200 dark:border-slate-700 font-bold text-xs transition active:scale-95">
+                            <span id="ui-step-down-label">- Mais grave</span>
+                        </button>
+                        <button id="btn-higher-semitone" class="px-3 py-2 rounded-xl bg-white dark:bg-stage-800 hover:bg-slate-100 dark:hover:bg-stage-700 border border-slate-200 dark:border-slate-700 font-bold text-xs transition active:scale-95">
+                            <span id="ui-step-up-label">+ Mais agudo</span>
+                        </button>
+                        <button id="btn-reset-shift" class="p-2 rounded-xl bg-slate-200/70 dark:bg-stage-800 hover:bg-amber-500/20 text-slate-600 dark:text-slate-300 hover:text-amber-500 transition" title="Reset">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Barra Visual de Tessitura + Seletor de Divisão Vocal / Naipe -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 pt-4 border-t border-slate-200/80 dark:border-slate-800/80 items-center">
+                <!-- Barra de Faixa Vocal -->
+                <div class="lg:col-span-6 space-y-2">
+                    <div class="flex items-center justify-between text-xs">
+                        <span id="ui-range-title" class="font-bold text-slate-700 dark:text-slate-300">Extensão da música após ajuste</span>
+                        <span id="range-notes-summary" class="font-mono text-[11px] text-amber-600 dark:text-amber-400 font-bold"></span>
+                    </div>
+                    <div class="relative h-7 rounded-lg bg-slate-100 dark:bg-stage-950 border border-slate-200 dark:border-slate-800 overflow-hidden">
+                        <div id="voice-comfort-band" class="absolute top-0 bottom-0 bg-emerald-500/15 dark:bg-emerald-400/15 border-x border-emerald-500/40 transition-all duration-300 flex items-center justify-between px-1.5">
+                            <span id="comfort-band-min" class="text-[10px] font-mono font-bold text-emerald-700 dark:text-emerald-300"></span>
+                            <span id="comfort-band-max" class="text-[10px] font-mono font-bold text-emerald-700 dark:text-emerald-300"></span>
+                        </div>
+                        <div id="song-range-band" class="absolute top-1.5 bottom-1.5 rounded-md bg-gradient-to-r from-amber-500 to-orange-500 shadow-sm transition-all duration-300 flex items-center justify-between px-1.5 text-slate-950 font-mono text-[10px] font-extrabold">
+                            <span id="song-band-min"></span>
+                            <span id="song-band-max"></span>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                        <span id="ui-legend-comfort" class="flex items-center gap-1.5">
+                            <span class="w-2.5 h-2.5 rounded-sm bg-emerald-500/35 border border-emerald-500/60 inline-block"></span>
+                            Faixa confortável da voz
+                        </span>
+                        <span id="ui-legend-song" class="flex items-center gap-1.5">
+                            <span class="w-2.5 h-2.5 rounded-sm bg-amber-500 inline-block"></span>
+                            Faixa da música
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Seletor de Divisão Vocal / Harmonia -->
+                <div class="lg:col-span-6 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span id="ui-harmony-label" class="text-xs font-bold text-purple-600 dark:text-purple-400">
+                            Divisão Vocal / Harmonia (Guia de Nota)
+                        </span>
+                    </div>
+                    <div id="harmony-part-buttons" class="flex flex-wrap gap-1.5">
+                        <!-- Preenchido via JS -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- STEP 3: CATÁLOGO DIVERSIFICADO (MÚSICA CRISTÃ, ESTILOS GERAIS E INTERNACIONAL) -->
+        <section class="bg-white dark:bg-stage-900 rounded-2xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div>
+                    <span id="ui-step2-kicker" class="text-[11px] font-extrabold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                        Passo 2 • Repertório Variado
+                    </span>
+                    <h2 id="ui-step2-title" class="text-lg sm:text-xl font-extrabold tracking-tight">
+                        Música Cristã, Estilos Gerais e Internacional
+                    </h2>
+                </div>
+
+                <!-- Busca e Filtro de Conforto -->
+                <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                    <div class="relative flex-1 sm:w-64">
+                        <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                        <input
+                            id="search-song-input"
+                            type="text"
+                            class="w-full pl-9 pr-3 py-2 rounded-xl text-xs sm:text-sm bg-slate-50 dark:bg-stage-950 border border-slate-200 dark:border-slate-800 focus:outline-none focus:border-amber-500 transition"
+                        />
+                    </div>
+                    <button
+                        id="btn-filter-comfortable"
+                        class="px-3.5 py-2 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5 bg-slate-50 dark:bg-stage-950 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-emerald-500">
+                        <span id="comfort-filter-indicator" class="w-2 h-2 rounded-full bg-slate-400"></span>
+                        <span id="ui-filter-comfortable-label">Confortáveis p/ minha voz</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Categorias -->
+            <div id="category-tabs-bar" class="flex items-center gap-2 overflow-x-auto pb-1">
+                <!-- Preenchido via JS -->
+            </div>
+
+            <!-- Cards de Músicas -->
+            <div id="catalog-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 max-h-72 overflow-y-auto pr-1">
+                <!-- Preenchido via JS -->
+            </div>
+        </section>
+
+        <!-- STEP 4: LETRA, CIFRA, TRADUÇÃO/PRONÚNCIA INTERNACIONAL E MODO ENSAIO/PALCO -->
+        <section class="bg-white dark:bg-stage-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+            <!-- Barra de Ferramentas de Ensaio / Palco -->
+            <div class="bg-slate-50 dark:bg-stage-850 px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                <div class="space-y-1">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h1 id="active-song-title" class="text-xl sm:text-2xl font-extrabold tracking-tight"></h1>
+                        <span id="active-song-category" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30"></span>
+                        <span id="active-song-lang-badge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-600 dark:text-sky-300 border border-sky-500/30"></span>
+                    </div>
+                    <p id="active-song-meta" class="text-xs text-slate-500 dark:text-slate-400"></p>
+                </div>
+
+                <!-- Controles de Palco e Idioma da Letra -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <button id="btn-toggle-chords" class="px-3 py-2 rounded-xl text-xs font-bold bg-white dark:bg-stage-900 border border-slate-200 dark:border-slate-700 hover:border-amber-500 transition flex items-center gap-1.5">
+                        <span id="chords-status-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+                        <span id="ui-toggle-chords-label">Acordes</span>
+                    </button>
+
+                    <button id="btn-toggle-translation" class="px-3 py-2 rounded-xl text-xs font-bold bg-white dark:bg-stage-900 border border-slate-200 dark:border-slate-700 hover:border-sky-500 transition flex items-center gap-1.5">
+                        <span id="translation-status-dot" class="w-2 h-2 rounded-full bg-sky-500"></span>
+                        <span id="ui-toggle-translation-label">Tradução & Pronúncia</span>
+                    </button>
+
+                    <div class="flex items-center bg-white dark:bg-stage-900 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+                        <button id="btn-font-smaller" class="px-2.5 py-2 text-xs font-bold hover:bg-slate-100 dark:hover:bg-stage-800 transition">A-</button>
+                        <span class="text-xs text-slate-300 dark:text-slate-700">|</span>
+                        <button id="btn-font-larger" class="px-2.5 py-2 text-xs font-bold hover:bg-slate-100 dark:hover:bg-stage-800 transition">A+</button>
+                    </div>
+
+                    <button id="btn-autoscroll" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white transition flex items-center gap-1.5 shadow-sm">
+                        <svg id="icon-scroll-play" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                        <svg id="icon-scroll-pause" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                        <span id="ui-autoscroll-label">Rolar BPM</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Barra de Dicas Vocais -->
+            <div class="px-5 py-2.5 bg-amber-500/5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-3 text-xs text-slate-600 dark:text-slate-400">
+                <span id="ui-cue-legend-title" class="font-bold text-slate-700 dark:text-slate-300">Marcas vocais:</span>
+                <span id="ui-cue-breath" class="px-2 py-0.5 rounded bg-sky-500/15 text-sky-700 dark:text-sky-300 font-semibold">Entrada / Respiração</span>
+                <span id="ui-cue-peak" class="px-2 py-0.5 rounded bg-rose-500/15 text-rose-700 dark:text-rose-300 font-semibold">Pico Agudo</span>
+                <span id="ui-cue-harmony" class="px-2 py-0.5 rounded bg-purple-500/15 text-purple-700 dark:text-purple-300 font-semibold">Harmonia / 2ª Voz</span>
+                <span id="ui-cue-tap-hint" class="ml-auto font-mono text-[11px] hidden sm:inline">Toque na linha para ouvir a nota guia</span>
+            </div>
+
+            <!-- Letra Renderizada -->
+            <div id="song-lyrics-body" class="p-5 sm:p-8 space-y-8 transition-all duration-200" style="font-size: 1.125rem;">
+                <!-- Preenchido via JS -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- STEP 5: MODAL "PEDIR MÚSICA" (SUGERIR MÚSICA OU INFORMAR EXTENSÃO) -->
+    <div id="request-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-stage-900 w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <div>
+                    <h3 id="ui-modal-title" class="text-lg font-extrabold">Pedir ou enviar música</h3>
+                    <p id="ui-modal-subtitle" class="text-xs text-slate-500 dark:text-slate-400">Sugira uma música cristã, nacional ou internacional e informe a faixa se souber.</p>
+                </div>
+                <button id="btn-close-request" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-stage-800 text-slate-500 transition" aria-label="Fechar">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <form id="request-song-form" class="p-5 space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label id="ui-form-title-label" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Nome da música *</label>
+                        <input id="req-title" type="text" required class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-stage-950 border border-slate-200 dark:border-slate-800 focus:outline-none focus:border-amber-500" />
+                    </div>
+                    <div>
+                        <label id="ui-form-artist-label" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Artista / Ministério</label>
+                        <input id="req-artist" type="text" class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-stage-950 border border-slate-200 dark:border-slate-800 focus:outline-none focus:border-amber-500" />
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label id="ui-form-cat-label" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Estilo</label>
+                        <select id="req-category" class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-stage-950 border border-slate-200 dark:border-slate-800 focus:outline-none focus:border-amber-500">
+                            <option value="crista">Música Cristã</option>
+                            <option value="internacional">Internacional</option>
+                            <option value="mpb">MPB</option>
+                            <option value="pop-rock">Pop & Rock</option>
+                            <option value="sertanejo">Sertanejo / Acústico</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label id="ui-form-low-label" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Nota mais grave</label>
+                        <input id="req-low-note" type="text" placeholder="Ex: A3 / Lá3" class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-stage-950 border border-slate-200 dark:border-slate-800 focus:outline-none focus:border-amber-500" />
+                    </div>
+                    <div>
+                        <label id="ui-form-high-label" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Nota mais aguda</label>
+                        <input id="req-high-note" type="text" placeholder="Ex: E5 / Mi5" class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-stage-950 border border-slate-200 dark:border-slate-800 focus:outline-none focus:border-amber-500" />
+                    </div>
+                </div>
+
+                <div>
+                    <label id="ui-form-notes-label" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Observação vocal (2ª voz, coral, tradução)</label>
+                    <textarea id="req-notes" rows="2" class="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-stage-950 border border-slate-200 dark:border-slate-800 focus:outline-none focus:border-amber-500"></textarea>
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-2">
+                    <button type="button" id="btn-cancel-request" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 dark:bg-stage-800 dark:hover:bg-stage-700 transition">
+                        <span id="ui-form-cancel">Cancelar</span>
+                    </button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-amber-500 hover:bg-amber-400 text-slate-950 transition shadow-sm">
+                        <span id="ui-form-submit">Enviar pedido</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- TOAST DE NOTIFICAÇÃO (SEM ALERT) -->
+    <div id="toast-banner" class="fixed bottom-5 right-5 z-50 pointer-events-none opacity-0 translate-y-3 transition-all duration-300 bg-slate-900 dark:bg-white text-white dark:text-slate-950 px-4 py-3 rounded-xl shadow-xl font-semibold text-sm flex items-center gap-2.5 border border-slate-700 dark:border-slate-200">
+        <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+        <span id="toast-text"></span>
+    </div>
+
+    <script>
+        /**
+         * 1. DICIONÁRIO DE TRADUÇÃO DO SITE (PT padrão / EN / ES)
+         */
+        const I18N = {
+            pt: {
+                badgeBeta: 'Cantores',
+                tagline: 'Tom ideal em um clique para quem canta',
+                notationPrefix: 'Notas:',
+                requestSongBtn: 'Pedir música',
+                step1Kicker: 'Passo 1 • Ajuste Instantâneo',
+                step1Title: 'Escolha sua voz e ouça sua nota inicial',
+                step1Subtitle: 'Aperte um botão e a música se encaixa na sua faixa confortável, independente do tom original.',
+                playStart: 'Nota Inicial',
+                playPeak: 'Pico Agudo',
+                playChord: 'Tom / Acorde',
+                currentKey: 'Tom Atual',
+                stepDown: '- Mais grave',
+                stepUp: '+ Mais agudo',
+                rangeTitle: 'Extensão da música após ajuste',
+                legendComfort: 'Faixa confortável da voz',
+                legendSong: 'Faixa da música',
+                harmonyLabel: 'Divisão Vocal / Harmonia (Guia de Nota)',
+                step2Kicker: 'Passo 2 • Repertório Variado',
+                step2Title: 'Música Cristã, Estilos Gerais e Internacional',
+                searchPlaceholder: 'Buscar louvor, estilo, idioma ou música...',
+                filterComfortable: 'Confortáveis p/ minha voz',
+                toggleChords: 'Acordes',
+                toggleTranslation: 'Tradução & Pronúncia',
+                autoscroll: 'Rolar BPM',
+                autoscrollStop: 'Pausar',
+                cueLegendTitle: 'Marcas vocais:',
+                cueBreath: 'Entrada / Respiração',
+                cuePeak: 'Pico Agudo',
+                cueHarmony: 'Harmonia / 2ª Voz',
+                cueTapHint: 'Toque na linha para ouvir a nota guia',
+                modalTitle: 'Pedir ou enviar música',
+                modalSubtitle: 'Sugira uma música cristã, nacional ou internacional e informe a faixa se souber.',
+                formTitle: 'Nome da música *',
+                formTitlePh: 'Ex: Grande É o Senhor / Hallelujah',
+                formArtist: 'Artista / Ministério',
+                formArtistPh: 'Ex: Coral / Banda / Artista',
+                formCat: 'Estilo',
+                formLow: 'Nota mais grave',
+                formHigh: 'Nota mais aguda',
+                formNotes: 'Observação vocal (2ª voz, coral, tradução)',
+                formNotesPh: 'Ex: Preciso de guia para contralto e barítono...',
+                formCancel: 'Cancelar',
+                formSubmit: 'Enviar pedido',
+                major: 'Maior',
+                minor: 'Menor',
+                originalKeyLabel: 'Tom Original',
+                noShiftLabel: '(Original)',
+                statusOriginal: 'Tom Original da Gravação',
+                statusManual: 'Ajuste manual',
+                statusComfortable: 'Confortável para',
+                statusHighPeak: 'Refrão agudo para',
+                statusLowNote: 'Região grave para',
+                pronunciationLabel: 'Pronúncia',
+                translationLabel: 'Tradução',
+                noSongsFound: 'Nenhuma música encontrada com os filtros atuais.',
+                toastLangChanged: 'Idioma alterado para Português',
+                toastNotationSolfege: 'Notação em Solfejo (Dó, Ré, Mi)',
+                toastNotationCipher: 'Notação em Cifra (C, D, E)',
+                toastRequestSent: 'Pedido registrado! A música entrou na fila da curadoria.',
+                toastNotePlayed: 'Nota guia',
+                voices: {
+                    original: { name: 'Tom Original', sub: 'Sem alteração' },
+                    contralto: { name: 'Contralto', sub: 'Grave Feminina (F3–C5)' },
+                    tenor: { name: 'Tenor', sub: 'Aguda Masculina (C3–G4)' },
+                    baritono: { name: 'Barítono', sub: 'Média/Grave Masc. (A2–E4)' },
+                    soprano: { name: 'Soprano', sub: 'Aguda Feminina (C4–G5)' }
+                },
+                parts: {
+                    lead: 'Voz Principal',
+                    second: '2ª Voz (3ª)',
+                    contralto: 'Contralto',
+                    tenor: 'Tenor',
+                    baritono: 'Barítono'
+                },
+                categories: {
+                    todas: 'Todas',
+                    crista: 'Música Cristã',
+                    internacional: 'Internacional',
+                    mpb: 'MPB',
+                    'pop-rock': 'Pop & Rock',
+                    sertanejo: 'Sertanejo / Acústico'
+                },
+                langBadges: {
+                    pt: 'Português',
+                    en: 'Inglês',
+                    es: 'Espanhol',
+                    la: 'Latim / Clássico'
+                }
+            },
+            en: {
+                badgeBeta: 'Singers',
+                tagline: 'One-click comfortable key for singers',
+                notationPrefix: 'Notes:',
+                requestSongBtn: 'Request song',
+                step1Kicker: 'Step 1 • Instant Fit',
+                step1Title: 'Pick your voice & hear your starting note',
+                step1Subtitle: 'Tap once and the song shifts to your comfortable vocal range regardless of its original key.',
+                playStart: 'Starting Note',
+                playPeak: 'High Peak',
+                playChord: 'Key / Chord',
+                currentKey: 'Current Key',
+                stepDown: '- Lower',
+                stepUp: '+ Higher',
+                rangeTitle: 'Song range after shift',
+                legendComfort: 'Comfortable voice range',
+                legendSong: 'Song range',
+                harmonyLabel: 'Voice Part / Harmony Cue',
+                step2Kicker: 'Step 2 • Diverse Catalog',
+                step2Title: 'Christian Music, General Styles & International',
+                searchPlaceholder: 'Search worship, style, language or song...',
+                filterComfortable: 'Fits my voice',
+                toggleChords: 'Chords',
+                toggleTranslation: 'Translation & Pronunciation',
+                autoscroll: 'Auto-Scroll',
+                autoscrollStop: 'Pause',
+                cueLegendTitle: 'Vocal cues:',
+                cueBreath: 'Entry / Breath',
+                cuePeak: 'High Peak',
+                cueHarmony: 'Harmony / 2nd Voice',
+                cueTapHint: 'Tap any line to hear its cue note',
+                modalTitle: 'Request or submit a song',
+                modalSubtitle: 'Suggest a Christian, national, or international song and include its vocal range if known.',
+                formTitle: 'Song title *',
+                formTitlePh: 'Ex: Amazing Grace / Hallelujah',
+                formArtist: 'Artist / Ministry',
+                formArtistPh: 'Ex: Choir / Band / Artist',
+                formCat: 'Style',
+                formLow: 'Lowest note',
+                formHigh: 'Highest note',
+                formNotes: 'Vocal notes (harmony, choir, translation)',
+                formNotesPh: 'Ex: Need alto and baritone harmony cues...',
+                formCancel: 'Cancel',
+                formSubmit: 'Send request',
+                major: 'Major',
+                minor: 'Minor',
+                originalKeyLabel: 'Original Key',
+                noShiftLabel: '(Original)',
+                statusOriginal: 'Original Recording Key',
+                statusManual: 'Manual shift',
+                statusComfortable: 'Comfortable for',
+                statusHighPeak: 'High chorus for',
+                statusLowNote: 'Low range for',
+                pronunciationLabel: 'Pronunciation',
+                translationLabel: 'Translation',
+                noSongsFound: 'No songs match the current filters.',
+                toastLangChanged: 'Language switched to English',
+                toastNotationSolfege: 'Solfege notation (Do, Re, Mi)',
+                toastNotationCipher: 'Letter notation (C, D, E)',
+                toastRequestSent: 'Request saved! Added to the curation queue.',
+                toastNotePlayed: 'Cue note',
+                voices: {
+                    original: { name: 'Original Key', sub: 'No shift' },
+                    contralto: { name: 'Contralto', sub: 'Lower Female (F3–C5)' },
+                    tenor: { name: 'Tenor', sub: 'Higher Male (C3–G4)' },
+                    baritono: { name: 'Baritone', sub: 'Mid/Low Male (A2–E4)' },
+                    soprano: { name: 'Soprano', sub: 'Higher Female (C4–G5)' }
+                },
+                parts: {
+                    lead: 'Lead Vocal',
+                    second: '2nd Voice (3rd)',
+                    contralto: 'Contralto',
+                    tenor: 'Tenor',
+                    baritono: 'Baritone'
+                },
+                categories: {
+                    todas: 'All',
+                    crista: 'Christian Music',
+                    internacional: 'International',
+                    mpb: 'MPB (Brazilian)',
+                    'pop-rock': 'Pop & Rock',
+                    sertanejo: 'Sertanejo / Acoustic'
+                },
+                langBadges: {
+                    pt: 'Portuguese',
+                    en: 'English',
+                    es: 'Spanish',
+                    la: 'Latin / Classic'
+                }
+            },
+            es: {
+                badgeBeta: 'Cantantes',
+                tagline: 'Tono ideal en un clic para quien canta',
+                notationPrefix: 'Notas:',
+                requestSongBtn: 'Pedir canción',
+                step1Kicker: 'Paso 1 • Ajuste en un Clic',
+                step1Title: 'Elige tu voz y escucha tu nota inicial',
+                step1Subtitle: 'Toca un botón y la canción se adapta a tu rango cómodo sin importar su tono original.',
+                playStart: 'Nota Inicial',
+                playPeak: 'Pico Agudo',
+                playChord: 'Tono / Acorde',
+                currentKey: 'Tono Actual',
+                stepDown: '- Más grave',
+                stepUp: '+ Más agudo',
+                rangeTitle: 'Rango de la canción tras el ajuste',
+                legendComfort: 'Rango cómodo de la voz',
+                legendSong: 'Rango de la canción',
+                harmonyLabel: 'División Vocal / Armonía (Guía)',
+                step2Kicker: 'Paso 2 • Repertorio Amplio',
+                step2Title: 'Música Cristiana, Estilos Generales e Internacional',
+                searchPlaceholder: 'Buscar alabanza, estilo, idioma o canción...',
+                filterComfortable: 'Cómodas para mi voz',
+                toggleChords: 'Acordes',
+                toggleTranslation: 'Traducción y Pronunciación',
+                autoscroll: 'Auto-Scroll',
+                autoscrollStop: 'Pausar',
+                cueLegendTitle: 'Guías vocales:',
+                cueBreath: 'Entrada / Respiración',
+                cuePeak: 'Pico Agudo',
+                cueHarmony: 'Armonía / 2ª Voz',
+                cueTapHint: 'Toca una línea para escuchar su nota guía',
+                modalTitle: 'Pedir o enviar una canción',
+                modalSubtitle: 'Sugiere una canción cristiana, local o internacional e indica el rango si lo conoces.',
+                formTitle: 'Nombre de la canción *',
+                formTitlePh: 'Ej: Cuán Grande Es Él / Hallelujah',
+                formArtist: 'Artista / Ministerio',
+                formArtistPh: 'Ej: Coro / Banda / Artista',
+                formCat: 'Estilo',
+                formLow: 'Nota más grave',
+                formHigh: 'Nota más aguda',
+                formNotes: 'Nota vocal (armonía, coro, traducción)',
+                formNotesPh: 'Ej: Necesito guía para contralto y barítono...',
+                formCancel: 'Cancelar',
+                formSubmit: 'Enviar pedido',
+                major: 'Mayor',
+                minor: 'Menor',
+                originalKeyLabel: 'Tono Original',
+                noShiftLabel: '(Original)',
+                statusOriginal: 'Tono Original de Grabación',
+                statusManual: 'Ajuste manual',
+                statusComfortable: 'Cómoda para',
+                statusHighPeak: 'Coro agudo para',
+                statusLowNote: 'Zona grave para',
+                pronunciationLabel: 'Pronunciación',
+                translationLabel: 'Traducción',
+                noSongsFound: 'No hay canciones con los filtros actuales.',
+                toastLangChanged: 'Idioma cambiado a Español',
+                toastNotationSolfege: 'Notación en Solfeo (Do, Re, Mi)',
+                toastNotationCipher: 'Notación en Cifra (C, D, E)',
+                toastRequestSent: '¡Solicitud guardada! Añadida a la cola de curaduría.',
+                toastNotePlayed: 'Nota guía',
+                voices: {
+                    original: { name: 'Tono Original', sub: 'Sin cambio' },
+                    contralto: { name: 'Contralto', sub: 'Grave Femenina (F3–C5)' },
+                    tenor: { name: 'Tenor', sub: 'Aguda Masculina (C3–G4)' },
+                    baritono: { name: 'Barítono', sub: 'Media/Grave Masc. (A2–E4)' },
+                    soprano: { name: 'Soprano', sub: 'Aguda Femenina (C4–G5)' }
+                },
+                parts: {
+                    lead: 'Voz Principal',
+                    second: '2ª Voz (3ª)',
+                    contralto: 'Contralto',
+                    tenor: 'Tenor',
+                    baritono: 'Barítono'
+                },
+                categories: {
+                    todas: 'Todas',
+                    crista: 'Música Cristiana',
+                    internacional: 'Internacional',
+                    mpb: 'MPB',
+                    'pop-rock': 'Pop y Rock',
+                    sertanejo: 'Sertanejo / Acústico'
+                },
+                langBadges: {
+                    pt: 'Portugués',
+                    en: 'Inglés',
+                    es: 'Español',
+                    la: 'Latín / Clásico'
+                }
+            }
+        };
+
+        /**
+         * 2. CLASSIFICAÇÕES VOCAIS E DIVISÕES HARMÔNICAS (MIDI)
+         */
+        const VOICE_PROFILES = [
+            { id: 'original', minMidi: null, maxMidi: null },
+            { id: 'contralto', minMidi: 53, maxMidi: 72 }, // F3 - C5
+            { id: 'tenor', minMidi: 48, maxMidi: 67 },     // C3 - G4
+            { id: 'baritono', minMidi: 45, maxMidi: 64 },  // A2 - E4
+            { id: 'soprano', minMidi: 60, maxMidi: 79 }    // C4 - G5
+        ];
+
+        const HARMONY_PARTS = [
+            { id: 'lead', offset: 0 },
+            { id: 'second', offset: 4 },
+            { id: 'contralto', offset: -5 },
+            { id: 'tenor', offset: -9 },
+            { id: 'baritono', offset: -12 }
+        ];
+
+        const CIPHER_NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+        const SOLFEGE_NOTES_PT_ES = ['Dó', 'Dó#', 'Ré', 'Ré#', 'Mi', 'Fá', 'Fá#', 'Sol', 'Sol#', 'Lá', 'Lá#', 'Si'];
+        const SOLFEGE_NOTES_EN = ['Do', 'Do#', 'Re', 'Re#', 'Mi', 'Fa', 'Fa#', 'Sol', 'Sol#', 'La', 'La#', 'Si'];
+
+        /**
+         * 3. CATÁLOGO VARIADO: MÚSICA CRISTÃ, ESTILOS GERAIS E INTERNACIONAL (EN, ES, LA)
+         */
+        const SONGS = [
+            {
+                id: 'santo-hino',
+                title: 'Santo, Santo, Santo',
+                artist: 'Hino Clássico • Hinário & Coral',
+                category: 'crista',
+                songLang: 'pt',
+                bpm: 80,
+                timeSignature: '4/4',
+                originalRootMidi: 62, // D4
+                mode: 'major',
+                minMidi: 62,
+                maxMidi: 74,
+                startMidi: 62,
+                sections: [
+                    {
+                        label: { pt: 'Estrofe 1 — Coral & Congregação', en: 'Verse 1 — Choir & Congregation', es: 'Estrofa 1 — Coro y Congregación' },
+                        lines: [
+                            {
+                                cueType: 'breath',
+                                cue: { pt: 'Entrada firme • Apoio no diafragma', en: 'Firm entry • Diaphragm support', es: 'Entrada firme • Apoyo diafragmático' },
+                                noteMidi: 62,
+                                chords: [{ pos: 0, root: 2, suffix: '' }, { pos: 15, root: 11, suffix: 'm' }, { pos: 28, root: 9, suffix: '' }],
+                                text: 'Santo! Santo! Santo! Deus Onipotente!',
+                                translation: { en: 'Holy! Holy! Holy! Lord God Almighty!', es: '¡Santo! ¡Santo! ¡Santo! Dios Todopoderoso!' }
+                            },
+                            {
+                                cueType: 'peak',
+                                cue: { pt: 'Pico agudo • Contralto, Tenor e Barítono abrem o acorde', en: 'High peak • Alto, Tenor & Baritone open the chord', es: 'Pico agudo • Contralto, Tenor y Barítono abren el acorde' },
+                                noteMidi: 74,
+                                chords: [{ pos: 0, root: 2, suffix: '' }, { pos: 16, root: 7, suffix: '' }, { pos: 30, root: 2, suffix: '' }],
+                                text: 'Santo! Santo! Santo! Deus Jeová Triúno!',
+                                translation: { en: 'Holy! Holy! Holy! Triune Lord God!', es: '¡Santo! ¡Santo! ¡Santo! Dios Trino y Uno!' }
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                id: 'rios-de-graca',
+                title: 'Rios de Graça (Louvor Congregacional)',
+                artist: 'Ministério VozCifra • Worship Contemporâneo',
+                category: 'crista',
+                songLang: 'pt',
+                bpm: 72,
+                timeSignature: '4/4',
+                originalRootMidi: 60, // C4
+                mode: 'major',
+                minMidi: 57,
+                maxMidi: 72,
+                startMidi: 60,
+                sections: [
+                    {
+                        label: { pt: 'Refrão — Adoração', en: 'Chorus — Worship', es: 'Coro — Adoración' },
+                        lines: [
+                            {
+                                cueType: 'breath',
+                                cue: { pt: 'Voz limpa e suave na entrada', en: 'Clear, soft vocal entry', es: 'Entrada limpia y suave' },
+                                noteMidi: 60,
+                                chords: [{ pos: 0, root: 0, suffix: '' }, { pos: 24, root: 7, suffix: '/B' }, { pos: 38, root: 9, suffix: 'm7' }],
+                                text: 'Tua graça alcança e renova o meu viver',
+                                translation: { en: 'Your grace reaches and renews my life', es: 'Tu gracia alcanza y renueva mi vida' }
+                            },
+                            {
+                                cueType: 'harmony',
+                                cue: { pt: '2ª voz entra em terça no fechamento', en: '2nd voice enters in a third at the end', es: '2ª voz entra en tercera al cierre' },
+                                noteMidi: 67,
+                                chords: [{ pos: 0, root: 5, suffix: 'maj7' }, { pos: 24, root: 7, suffix: '4' }, { pos: 36, root: 0, suffix: '' }],
+                                text: 'Em Tua presença há paz para cantar',
+                                translation: { en: 'In Your presence there is peace to sing', es: 'En Tu presencia hay paz para cantar' }
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                id: 'amazing-grace-en',
+                title: 'Amazing Grace (Classic Hymn)',
+                artist: 'Traditional English Hymn • Solo & Choir',
+                category: 'internacional',
+                songLang: 'en',
+                bpm: 74,
+                timeSignature: '3/4',
+                originalRootMidi: 65, // F4
+                mode: 'major',
+                minMidi: 60,
+                maxMidi: 72,
+                startMidi: 60,
+                sections: [
+                    {
+                        label: { pt: 'Verse 1 — Internacional (Inglês)', en: 'Verse 1 — English', es: 'Estrofa 1 — Inglés' },
+                        lines: [
+                            {
+                                cueType: 'breath',
+                                cue: { pt: 'Respire antes da anacruse', en: 'Breathe before the pickup note', es: 'Respira antes de la anacrusa' },
+                                noteMidi: 60,
+                                chords: [{ pos: 8, root: 5, suffix: '' }, { pos: 24, root: 10, suffix: '' }],
+                                text: 'Amazing grace, how sweet the sound',
+                                pronunciation: 'a-MEI-zing GREIS, hau SUIT da SAUND',
+                                translation: { pt: 'Sublime graça, quão doce é o som', es: 'Sublime gracia, qué dulce el son' }
+                            },
+                            {
+                                cueType: 'peak',
+                                cue: { pt: 'Pico agudo • Vogal aberta com apoio', en: 'High peak • Open vowel with support', es: 'Pico agudo • Vocal abierta con apoyo' },
+                                noteMidi: 72,
+                                chords: [{ pos: 0, root: 5, suffix: '' }, { pos: 18, root: 0, suffix: '7' }, { pos: 30, root: 5, suffix: '' }],
+                                text: 'That saved a wretch like me',
+                                pronunciation: 'dat SEIVD a RETCH laik MI',
+                                translation: { pt: 'Que salvou um pecador como eu', es: 'Que salvó a un pecador como yo' }
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                id: 'cuanto-amor-es',
+                title: 'Canto de Luz y Esperanza',
+                artist: 'Balada Latina & Acústica',
+                category: 'internacional',
+                songLang: 'es',
+                bpm: 86,
+                timeSignature: '4/4',
+                originalRootMidi: 67, // G4
+                mode: 'major',
+                minMidi: 59,
+                maxMidi: 71,
+                startMidi: 62,
+                sections: [
+                    {
+                        label: { pt: 'Coro — Internacional (Espanhol)', en: 'Chorus — Spanish', es: 'Coro — Español' },
+                        lines: [
+                            {
+                                cueType: 'breath',
+                                cue: { pt: 'Articulação clara e tom acolhedor', en: 'Clear diction and warm tone', es: 'Articulación clara y tono cálido' },
+                                noteMidi: 62,
+                                chords: [{ pos: 0, root: 7, suffix: '' }, { pos: 24, root: 4, suffix: 'm7' }],
+                                text: 'Alza tu voz cuando el día comienza',
+                                pronunciation: 'AL-sa tu BOS CUAN-do el DI-a co-MIEN-sa',
+                                translation: { pt: 'Ergue a tua voz quando o dia começa', en: 'Raise your voice when day begins' }
+                            },
+                            {
+                                cueType: 'peak',
+                                cue: { pt: 'Nota mais alta da frase • Sustente sem forçar', en: 'Highest note of the line • Sustain without strain', es: 'Nota más alta • Sostén sin forzar' },
+                                noteMidi: 71,
+                                chords: [{ pos: 0, root: 0, suffix: '' }, { pos: 20, root: 2, suffix: '7' }, { pos: 34, root: 7, suffix: '' }],
+                                text: 'Que la esperanza nunca se apagará',
+                                pronunciation: 'ke la es-pe-RAN-sa NUN-ka se a-pa-ga-RA',
+                                translation: { pt: 'Que a esperança nunca se apagará', en: 'May hope never fade away' }
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                id: 'stand-by-me-style',
+                title: 'Stand By Me / Soul Ballad',
+                artist: 'Classic Soul & R&B International',
+                category: 'internacional',
+                songLang: 'en',
+                bpm: 118,
+                timeSignature: '4/4',
+                originalRootMidi: 69, // A4
+                mode: 'major',
+                minMidi: 57,
+                maxMidi: 71,
+                startMidi: 61,
+                sections: [
+                    {
+                        label: { pt: 'Refrão — Groove Soul', en: 'Chorus — Soul Groove', es: 'Coro — Groove Soul' },
+                        lines: [
+                            {
+                                cueType: 'harmony',
+                                cue: { pt: 'Backing vocal em terça/quinta no fundo', en: 'Backing vocals in thirds/fifths', es: 'Coros en terceras/quintas' },
+                                noteMidi: 61,
+                                chords: [{ pos: 0, root: 9, suffix: '' }, { pos: 22, root: 6, suffix: 'm' }],
+                                text: 'Whenever you are in trouble, just call my name',
+                                pronunciation: 'uen-E-ver iu ar in TRA-bol, djas col mai NEIM',
+                                translation: { pt: 'Sempre que estiver em apuros, apenas chame meu nome', es: 'Cuando estés en apuros, solo llama mi nombre' }
+                            },
+                            {
+                                cueType: 'peak',
+                                cue: { pt: 'Pico agudo com projeção de peito/mix', en: 'High peak with chest/mix projection', es: 'Pico agudo con proyección mixta' },
+                                noteMidi: 71,
+                                chords: [{ pos: 0, root: 2, suffix: '' }, { pos: 18, root: 4, suffix: '' }, { pos: 32, root: 9, suffix: '' }],
+                                text: 'I will stand right here beside you all the way',
+                                pronunciation: 'ai uol stand rait rir bi-SAID iu ol da UEI',
+                                translation: { pt: 'Estarei bem aqui ao seu lado em todo o caminho', es: 'Estaré aquí a tu lado en todo momento' }
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                id: 'dona-nobis-pacem-la',
+                title: 'Dona Nobis Pacem (Canon Coral)',
+                artist: 'Clássico / Litúrgico em Latim',
+                category: 'internacional',
+                songLang: 'la',
+                bpm: 78,
+                timeSignature: '3/4',
+                originalRootMidi: 65, // F4
+                mode: 'major',
+                minMidi: 60,
+                maxMidi: 72,
+                startMidi: 65,
+                sections: [
+                    {
+                        label: { pt: 'Cânone — Vozes em Entrada Escalonada', en: 'Canon — Staggered Voices', es: 'Canon — Voces Escalonadas' },
+                        lines: [
+                            {
+                                cueType: 'breath',
+                                cue: { pt: 'Legato sereno • Sem vibrato exagerado', en: 'Serene legato • Steady tone', es: 'Legato sereno • Emisión estable' },
+                                noteMidi: 65,
+                                chords: [{ pos: 0, root: 5, suffix: '' }, { pos: 18, root: 0, suffix: '' }],
+                                text: 'Dona nobis pacem, pacem',
+                                pronunciation: 'DO-na NO-bis PA-tsem, PA-tsem',
+                                translation: { pt: 'Dá-nos a paz, a paz', en: 'Grant us peace, peace', es: 'Danos la paz, la paz' }
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                id: 'asa-branca-mpb',
+                title: 'Asa Branca',
+                artist: 'Luiz Gonzaga & Humberto Teixeira • MPB',
+                category: 'mpb',
+                songLang: 'pt',
+                bpm: 92,
+                timeSignature: '4/4',
+                originalRootMidi: 67, // G4
+                mode: 'major',
+                minMidi: 62,
+                maxMidi: 72,
+                startMidi: 67,
+                sections: [
+                    {
+                        label: { pt: 'Estrofe — Baião', en: 'Verse — Baião', es: 'Estrofa — Baión' },
+                        lines: [
+                            {
+                                cueType: 'breath',
+                                cue: { pt: 'Entrada na 5ª nota • Leve e expressiva', en: '5th degree entry • Light & expressive', es: 'Entrada en 5ª • Ligera y expresiva' },
+                                noteMidi: 67,
+                                chords: [{ pos: 0, root: 7, suffix: '' }, { pos: 24, root: 0, suffix: '' }],
+                                text: 'Quando oiei a terra ardendo',
+                                translation: { en: 'When I saw the land burning', es: 'Cuando vi la tierra ardiendo' }
+                            },
+                            {
+                                cueType: 'peak',
+                                cue: { pt: 'Pico agudo da estrofe', en: 'Verse high note', es: 'Nota más alta de la estrofa' },
+                                noteMidi: 72,
+                                chords: [{ pos: 0, root: 7, suffix: '7' }, { pos: 22, root: 0, suffix: '' }],
+                                text: 'Eu perguntei a Deus do céu, ai',
+                                translation: { en: 'I asked God in heaven, oh', es: 'Le pregunté a Dios del cielo, ay' }
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                id: 'horizonte-pop-rock',
+                title: 'Luzes da Estrada',
+                artist: 'Pop Rock • Voz e Banda',
+                category: 'pop-rock',
+                songLang: 'pt',
+                bpm: 116,
+                timeSignature: '4/4',
+                originalRootMidi: 64, // E4
+                mode: 'major',
+                minMidi: 59,
+                maxMidi: 74,
+                startMidi: 64,
+                sections: [
+                    {
+                        label: { pt: 'Refrão — Energia', en: 'Chorus — High Energy', es: 'Coro — Energía' },
+                        lines: [
+                            {
+                                cueType: 'peak',
+                                cue: { pt: 'Abertura forte no refrão', en: 'Strong chorus projection', es: 'Proyección firme en el coro' },
+                                noteMidi: 74,
+                                chords: [{ pos: 0, root: 4, suffix: '' }, { pos: 20, root: 11, suffix: '' }, { pos: 34, root: 9, suffix: '' }],
+                                text: 'A estrada é nossa e o som não vai parar',
+                                translation: { en: 'The road is ours and the music will not stop', es: 'El camino es nuestro y el sonido no parará' }
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                id: 'estrada-sertanejo',
+                title: 'Saudade da Viola',
+                artist: 'Sertanejo & Acústico • 1ª e 2ª Voz',
+                category: 'sertanejo',
+                songLang: 'pt',
+                bpm: 94,
+                timeSignature: '4/4',
+                originalRootMidi: 69, // A4
+                mode: 'major',
+                minMidi: 57,
+                maxMidi: 71,
+                startMidi: 61,
+                sections: [
+                    {
+                        label: { pt: 'Dueto — 1ª e 2ª Voz', en: 'Duet — 1st & 2nd Voice', es: 'Dúo — 1ª y 2ª Voz' },
+                        lines: [
+                            {
+                                cueType: 'harmony',
+                                cue: { pt: 'Clássico dueto em terça paralela', en: 'Classic parallel third duet', es: 'Clásico dúo en tercera paralela' },
+                                noteMidi: 61,
+                                chords: [{ pos: 0, root: 9, suffix: '' }, { pos: 24, root: 4, suffix: '' }],
+                                text: 'Quando a tarde cai tranquila no sertão',
+                                translation: { en: 'When afternoon falls calmly on the countryside', es: 'Cuando la tarde cae tranquila en el campo' }
+                            }
+                        ]
+                    }
+                ]
+            }
+        ];
+
+        /**
+         * 4. ESTADO GLOBAL
+         */
+        const state = {
+            lang: 'pt',
+            useSolfege: false,
+            currentSongId: SONGS[0].id,
+            selectedVoiceId: 'original',
+            selectedPartId: 'lead',
+            semitoneShift: 0,
+            selectedCategory: 'todas',
+            searchQuery: '',
+            onlyComfortable: false,
+            showChords: true,
+            showTranslation: true,
+            fontSizeRem: 1.125,
+            isAutoScrolling: false,
+            scrollTimer: null,
+            audioCtx: null
+        };
+
+        function t() {
+            return I18N[state.lang] || I18N.pt;
+        }
+
+        function formatPitchClass(pitchClass) {
+            const idx = ((pitchClass % 12) + 12) % 12;
+            if (state.useSolfege) {
+                return state.lang === 'en' ? SOLFEGE_NOTES_EN[idx] : SOLFEGE_NOTES_PT_ES[idx];
+            }
+            return CIPHER_NOTES[idx];
+        }
+
+        function formatMidiNote(midi) {
+            const octave = Math.floor(midi / 12) - 1;
+            return `${formatPitchClass(midi)}${octave}`;
+        }
+
+        /**
+         * 5. CÁLCULO DE ENCAIXE AUTOMÁTICO POR CLASSIFICAÇÃO VOCAL
+         */
+        function calculateBestShift(song, voice) {
+            if (!voice || voice.id === 'original') return 0;
+
+            let bestShift = 0;
+            let bestScore = Infinity;
+            const songMid = (song.minMidi + song.maxMidi) / 2;
+            const voiceMid = (voice.minMidi + voice.maxMidi) / 2;
+
+            for (let shift = -14; shift <= 14; shift++) {
+                const sMin = song.minMidi + shift;
+                const sMax = song.maxMidi + shift;
+                const overHigh = Math.max(0, sMax - voice.maxMidi);
+                const underLow = Math.max(0, voice.minMidi - sMin);
+                const penalty = (overHigh * 12) + (underLow * 10);
+                const centerDiff = Math.abs((songMid + shift) - voiceMid);
+                const score = penalty + centerDiff;
+
+                if (score < bestScore) {
+                    bestScore = score;
+                    bestShift = shift;
+                }
+            }
+            return bestShift;
+        }
+
+        function checkComfort(song, voice) {
+            if (!voice || voice.id === 'original') return { fits: true, shift: 0 };
+            const shift = calculateBestShift(song, voice);
+            const sMin = song.minMidi + shift;
+            const sMax = song.maxMidi + shift;
+            return { fits: sMin >= voice.minMidi && sMax <= voice.maxMidi, shift };
+        }
+
+        /**
+         * 6. SÍNTESE DE ÁUDIO VIA WEB AUDIO API
+         */
+        function getAudioContext() {
+            if (!state.audioCtx) {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                state.audioCtx = new AudioCtx();
+            }
+            if (state.audioCtx.state === 'suspended') {
+                state.audioCtx.resume();
+            }
+            return state.audioCtx;
+        }
+
+        function playNotes(midiArray, duration = 1.25, stagger = 0) {
+            const ctx = getAudioContext();
+            const now = ctx.currentTime;
+
+            midiArray.forEach((midi, index) => {
+                const t0 = now + (index * stagger);
+                const freq = 440 * Math.pow(2, (midi - 69) / 12);
+
+                const oscMain = ctx.createOscillator();
+                const oscHarm = ctx.createOscillator();
+                const gainNode = ctx.createGain();
+                const harmGain = ctx.createGain();
+
+                oscMain.type = 'sine';
+                oscHarm.type = 'triangle';
+                oscMain.frequency.setValueAtTime(freq, t0);
+                oscHarm.frequency.setValueAtTime(freq * 2, t0);
+
+                harmGain.gain.setValueAtTime(0.12, t0);
+
+                const peak = midiArray.length > 1 ? 0.16 : 0.28;
+                gainNode.gain.setValueAtTime(0.0001, t0);
+                gainNode.gain.exponentialRampToValueAtTime(peak, t0 + 0.04);
+                gainNode.gain.exponentialRampToValueAtTime(peak * 0.6, t0 + 0.35);
+                gainNode.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+
+                oscMain.connect(gainNode);
+                oscHarm.connect(harmGain);
+                harmGain.connect(gainNode);
+                gainNode.connect(ctx.destination);
+
+                oscMain.start(t0);
+                oscHarm.start(t0);
+                oscMain.stop(t0 + duration + 0.05);
+                oscHarm.stop(t0 + duration + 0.05);
+            });
+        }
+
+        function pulseElement(id) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.classList.add('playing-ring');
+            setTimeout(() => el.classList.remove('playing-ring'), 900);
+        }
+
+        /**
+         * 7. TOAST DE FEEDBACK
+         */
+        let toastTimeout = null;
+        function showToast(msg) {
+            const banner = document.getElementById('toast-banner');
+            document.getElementById('toast-text').textContent = msg;
+            banner.classList.remove('opacity-0', 'translate-y-3');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                banner.classList.add('opacity-0', 'translate-y-3');
+            }, 2400);
+        }
+
+        /**
+         * 8. RENDERIZAÇÃO COMPLETA DA INTERFACE (NA ORDEM DO FLUXO)
+         */
+        function getCurrentSong() {
+            return SONGS.find(s => s.id === state.currentSongId) || SONGS[0];
+        }
+        function getCurrentVoice() {
+            return VOICE_PROFILES.find(v => v.id === state.selectedVoiceId) || VOICE_PROFILES[0];
+        }
+        function getCurrentPart() {
+            return HARMONY_PARTS.find(p => p.id === state.selectedPartId) || HARMONY_PARTS[0];
+        }
+
+        function applyStaticTranslations() {
+            const tr = t();
+            document.documentElement.lang = state.lang === 'pt' ? 'pt-BR' : state.lang;
+
+            document.querySelectorAll('.lang-btn').forEach(btn => {
+                const active = btn.dataset.lang === state.lang;
+                btn.className = `lang-btn px-2.5 py-1 rounded-lg text-xs font-extrabold transition ${
+                    active
+                        ? 'bg-amber-500 text-slate-950 shadow-sm'
+                        : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-stage-700'
+                }`;
+            });
+
+            document.getElementById('ui-badge-beta').textContent = tr.badgeBeta;
+            document.getElementById('ui-tagline').textContent = tr.tagline;
+            document.getElementById('ui-notation-prefix').textContent = tr.notationPrefix;
+            document.getElementById('ui-notation-value').textContent = state.useSolfege
+                ? (state.lang === 'en' ? 'Do, Re, Mi' : 'Dó, Ré, Mi')
+                : 'C, D, E';
+            document.getElementById('ui-request-song-btn').textContent = tr.requestSongBtn;
+
+            // Step 1
+            document.getElementById('ui-step1-kicker').textContent = tr.step1Kicker;
+            document.getElementById('ui-step1-title').textContent = tr.step1Title;
+            document.getElementById('ui-step1-subtitle').textContent = tr.step1Subtitle;
+            document.getElementById('ui-play-start-label').textContent = tr.playStart;
+            document.getElementById('ui-play-peak-label').textContent = tr.playPeak;
+            document.getElementById('ui-play-chord-label').textContent = tr.playChord;
+            document.getElementById('ui-current-key-label').textContent = tr.currentKey;
+            document.getElementById('ui-step-down-label').textContent = tr.stepDown;
+            document.getElementById('ui-step-up-label').textContent = tr.stepUp;
+            document.getElementById('ui-range-title').textContent = tr.rangeTitle;
+            document.getElementById('ui-legend-comfort').innerHTML = `<span class="w-2.5 h-2.5 rounded-sm bg-emerald-500/35 border border-emerald-500/60 inline-block"></span> ${tr.legendComfort}`;
+            document.getElementById('ui-legend-song').innerHTML = `<span class="w-2.5 h-2.5 rounded-sm bg-amber-500 inline-block"></span> ${tr.legendSong}`;
+            document.getElementById('ui-harmony-label').textContent = tr.harmonyLabel;
+
+            // Step 2
+            document.getElementById('ui-step2-kicker').textContent = tr.step2Kicker;
+            document.getElementById('ui-step2-title').textContent = tr.step2Title;
+            document.getElementById('search-song-input').placeholder = tr.searchPlaceholder;
+            document.getElementById('ui-filter-comfortable-label').textContent = tr.filterComfortable;
+
+            // Step 3 (Stage)
+            document.getElementById('ui-toggle-chords-label').textContent = tr.toggleChords;
+            document.getElementById('ui-toggle-translation-label').textContent = tr.toggleTranslation;
+            document.getElementById('ui-autoscroll-label').textContent = state.isAutoScrolling ? tr.autoscrollStop : tr.autoscroll;
+            document.getElementById('ui-cue-legend-title').textContent = tr.cueLegendTitle;
+            document.getElementById('ui-cue-breath').textContent = tr.cueBreath;
+            document.getElementById('ui-cue-peak').textContent = tr.cuePeak;
+            document.getElementById('ui-cue-harmony').textContent = tr.cueHarmony;
+            document.getElementById('ui-cue-tap-hint').textContent = tr.cueTapHint;
+
+            // Modal
+            document.getElementById('ui-modal-title').textContent = tr.modalTitle;
+            document.getElementById('ui-modal-subtitle').textContent = tr.modalSubtitle;
+            document.getElementById('ui-form-title-label').textContent = tr.formTitle;
+            document.getElementById('req-title').placeholder = tr.formTitlePh;
+            document.getElementById('ui-form-artist-label').textContent = tr.formArtist;
+            document.getElementById('req-artist').placeholder = tr.formArtistPh;
+            document.getElementById('ui-form-cat-label').textContent = tr.formCat;
+            document.getElementById('ui-form-low-label').textContent = tr.formLow;
+            document.getElementById('ui-form-high-label').textContent = tr.formHigh;
+            document.getElementById('ui-form-notes-label').textContent = tr.formNotes;
+            document.getElementById('req-notes').placeholder = tr.formNotesPh;
+            document.getElementById('ui-form-cancel').textContent = tr.formCancel;
+            document.getElementById('ui-form-submit').textContent = tr.formSubmit;
+
+            const catSelect = document.getElementById('req-category');
+            Array.from(catSelect.options).forEach(opt => {
+                if (tr.categories[opt.value]) opt.textContent = tr.categories[opt.value];
+            });
+        }
+
+        function renderVoices() {
+            const tr = t();
+            const grid = document.getElementById('voice-classification-grid');
+            grid.innerHTML = VOICE_PROFILES.map(v => {
+                const selected = v.id === state.selectedVoiceId;
+                const info = tr.voices[v.id];
+                return `
+                    <button
+                        onclick="onSelectVoice('${v.id}')"
+                        class="text-left p-3 rounded-xl border-2 transition active:scale-95 ${
+                            selected
+                                ? 'bg-amber-500/15 dark:bg-amber-500/20 border-amber-500 shadow-sm'
+                                : 'bg-slate-50 hover:bg-slate-100 dark:bg-stage-950/70 dark:hover:bg-stage-800 border-slate-200 dark:border-slate-800'
+                        }">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="font-extrabold text-sm ${selected ? 'text-amber-600 dark:text-amber-400' : 'text-slate-900 dark:text-slate-100'}">${info.name}</span>
+                            ${selected ? '<span class="w-2 h-2 rounded-full bg-amber-500"></span>' : ''}
+                        </div>
+                        <span class="block text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">${info.sub}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function renderHarmonyParts() {
+            const tr = t();
+            const box = document.getElementById('harmony-part-buttons');
+            box.innerHTML = HARMONY_PARTS.map(part => {
+                const active = part.id === state.selectedPartId;
+                return `
+                    <button
+                        onclick="onSelectPart('${part.id}')"
+                        class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+                            active
+                                ? 'bg-purple-600 text-white border-purple-500 shadow-sm'
+                                : 'bg-slate-50 hover:bg-slate-100 dark:bg-stage-950 dark:hover:bg-stage-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800'
+                        }">
+                        ${tr.parts[part.id]}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function renderStep1Status() {
+            const tr = t();
+            const song = getCurrentSong();
+            const voice = getCurrentVoice();
+            const part = getCurrentPart();
+            const shift = state.semitoneShift;
+
+            const rootMidi = song.originalRootMidi + shift;
+            const minMidi = song.minMidi + shift + part.offset;
+            const maxMidi = song.maxMidi + shift + part.offset;
+            const startMidi = song.startMidi + shift + part.offset;
+
+            const modeLabel = song.mode === 'minor' ? tr.minor : tr.major;
+            document.getElementById('current-key-readout').textContent = `${formatPitchClass(rootMidi)} ${modeLabel}`;
+            document.getElementById('audio-chord-readout').textContent = `${formatPitchClass(rootMidi)} ${modeLabel}`;
+            document.getElementById('audio-start-readout').textContent = formatMidiNote(startMidi);
+            document.getElementById('audio-peak-readout').textContent = formatMidiNote(maxMidi);
+            document.getElementById('range-notes-summary').textContent = `${formatMidiNote(minMidi)} → ${formatMidiNote(maxMidi)}`;
+
+            document.getElementById('shift-readout').textContent = shift === 0
+                ? tr.noShiftLabel
+                : `(${shift > 0 ? '+' : ''}${shift} st)`;
+
+            // Tessitura bar (C2=36 to C6=84)
+            const scaleMin = 36;
+            const scaleMax = 84;
+            const span = scaleMax - scaleMin;
+
+            const sLeft = Math.max(0, Math.min(90, ((minMidi - scaleMin) / span) * 100));
+            const sWidth = Math.max(10, Math.min(100 - sLeft, ((maxMidi - minMidi) / span) * 100));
+            const songBand = document.getElementById('song-range-band');
+            songBand.style.left = `${sLeft}%`;
+            songBand.style.width = `${sWidth}%`;
+            document.getElementById('song-band-min').textContent = formatMidiNote(minMidi);
+            document.getElementById('song-band-max').textContent = formatMidiNote(maxMidi);
+
+            const pill = document.getElementById('comfort-status-pill');
+            const comfortBand = document.getElementById('voice-comfort-band');
+
+            if (voice.id === 'original') {
+                comfortBand.style.left = '0%';
+                comfortBand.style.width = '100%';
+                document.getElementById('comfort-band-min').textContent = '';
+                document.getElementById('comfort-band-max').textContent = '';
+
+                pill.className = 'inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-500/15 text-slate-700 dark:text-slate-300 border border-slate-500/30';
+                pill.textContent = shift === 0 ? tr.statusOriginal : `${tr.statusManual} (${shift > 0 ? '+' : ''}${shift} st)`;
+            } else {
+                const vLeft = Math.max(0, ((voice.minMidi - scaleMin) / span) * 100);
+                const vWidth = Math.min(100 - vLeft, ((voice.maxMidi - voice.minMidi) / span) * 100);
+                comfortBand.style.left = `${vLeft}%`;
+                comfortBand.style.width = `${vWidth}%`;
+                document.getElementById('comfort-band-min').textContent = formatMidiNote(voice.minMidi);
+                document.getElementById('comfort-band-max').textContent = formatMidiNote(voice.maxMidi);
+
+                const voiceName = tr.voices[voice.id].name;
+                if (minMidi >= voice.minMidi && maxMidi <= voice.maxMidi) {
+                    pill.className = 'inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30';
+                    pill.textContent = `✓ ${tr.statusComfortable} ${voiceName}`;
+                } else if (maxMidi > voice.maxMidi) {
+                    pill.className = 'inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30';
+                    pill.textContent = `${tr.statusHighPeak} ${voiceName}`;
+                } else {
+                    pill.className = 'inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30';
+                    pill.textContent = `${tr.statusLowNote} ${voiceName}`;
+                }
+            }
+        }
+
+        function renderCatalog() {
+            const tr = t();
+            const voice = getCurrentVoice();
+            const catKeys = Object.keys(tr.categories);
+
+            document.getElementById('category-tabs-bar').innerHTML = catKeys.map(key => {
+                const active = key === state.selectedCategory;
+                const count = key === 'todas' ? SONGS.length : SONGS.filter(s => s.category === key).length;
+                return `
+                    <button
+                        onclick="onSelectCategory('${key}')"
+                        class="px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap border transition flex items-center gap-1.5 ${
+                            active
+                                ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-sm'
+                                : 'bg-slate-50 hover:bg-slate-100 dark:bg-stage-950 dark:hover:bg-stage-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800'
+                        }">
+                        <span>${tr.categories[key]}</span>
+                        <span class="text-[10px] px-1.5 py-0.5 rounded-full ${active ? 'bg-slate-950/15 text-slate-950' : 'bg-slate-200 dark:bg-stage-800 text-slate-500 dark:text-slate-400'}">${count}</span>
+                    </button>
+                `;
+            }).join('');
+
+            const q = state.searchQuery.trim().toLowerCase();
+            const list = SONGS.filter(song => {
+                const matchCat = state.selectedCategory === 'todas' || song.category === state.selectedCategory;
+                const langName = (tr.langBadges[song.songLang] || '').toLowerCase();
+                const catName = (tr.categories[song.category] || '').toLowerCase();
+                const matchQuery = !q ||
+                    song.title.toLowerCase().includes(q) ||
+                    song.artist.toLowerCase().includes(q) ||
+                    langName.includes(q) ||
+                    catName.includes(q);
+
+                const comfort = checkComfort(song, voice);
+                const matchComfort = !state.onlyComfortable || comfort.fits;
+                return matchCat && matchQuery && matchComfort;
+            });
+
+            const grid = document.getElementById('catalog-cards-grid');
+            if (list.length === 0) {
+                grid.innerHTML = `
+                    <div class="col-span-full text-center py-7 px-4 rounded-xl bg-slate-50 dark:bg-stage-950 border border-dashed border-slate-300 dark:border-slate-800 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                        ${tr.noSongsFound}
+                    </div>
+                `;
+                return;
+            }
+
+            grid.innerHTML = list.map(song => {
+                const active = song.id === state.currentSongId;
+                const comfort = checkComfort(song, voice);
+                const keyRoot = formatPitchClass(song.originalRootMidi);
+                const langLabel = tr.langBadges[song.songLang] || song.songLang.toUpperCase();
+
+                return `
+                    <button
+                        onclick="onSelectSong('${song.id}')"
+                        class="text-left p-3.5 rounded-xl border transition flex flex-col justify-between gap-2 ${
+                            active
+                                ? 'bg-amber-500/15 dark:bg-amber-500/20 border-amber-500 shadow-sm'
+                                : 'bg-slate-50/80 hover:bg-slate-100 dark:bg-stage-950/70 dark:hover:bg-stage-800/80 border-slate-200 dark:border-slate-800'
+                        }">
+                        <div>
+                            <div class="flex items-start justify-between gap-2">
+                                <span class="font-extrabold text-sm leading-snug ${active ? 'text-amber-600 dark:text-amber-400' : 'text-slate-900 dark:text-slate-100'}">${song.title}</span>
+                                <span class="shrink-0 text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-200/80 dark:bg-stage-800 text-slate-700 dark:text-slate-300">${keyRoot}</span>
+                            </div>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">${song.artist}</p>
+                        </div>
+                        <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-200/60 dark:border-slate-800/80 text-[11px]">
+                            <span class="font-semibold text-sky-600 dark:text-sky-400">${langLabel}</span>
+                            ${voice.id !== 'original'
+                                ? `<span class="font-bold px-2 py-0.5 rounded-full ${comfort.fits ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'}">${comfort.shift >= 0 ? '+' : ''}${comfort.shift} st</span>`
+                                : `<span class="font-mono text-slate-400">${song.bpm} BPM</span>`
+                            }
+                        </div>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function buildChordRow(chords, shift) {
+            if (!chords || chords.length === 0) return '';
+            const chars = [];
+            chords.forEach(c => {
+                const noteStr = formatPitchClass(c.root + shift) + c.suffix;
+                while (chars.length < c.pos) chars.push(' ');
+                for (let i = 0; i < noteStr.length; i++) {
+                    chars[c.pos + i] = noteStr[i];
+                }
+            });
+            return chars.join('');
+        }
+
+        function renderLyricsStage() {
+            const tr = t();
+            const song = getCurrentSong();
+            const part = getCurrentPart();
+
+            document.getElementById('active-song-title').textContent = song.title;
+            document.getElementById('active-song-category').textContent = tr.categories[song.category] || song.category;
+            document.getElementById('active-song-lang-badge').textContent = tr.langBadges[song.songLang] || song.songLang.toUpperCase();
+            document.getElementById('active-song-meta').textContent = `${song.artist} • ${song.bpm} BPM • ${song.timeSignature}`;
+
+            const body = document.getElementById('song-lyrics-body');
+            body.style.fontSize = `${state.fontSizeRem}rem`;
+
+            const cueStyles = {
+                breath: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30',
+                peak: 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30',
+                harmony: 'bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/30'
+            };
+
+            body.innerHTML = song.sections.map(sec => {
+                const secLabel = sec.label[state.lang] || sec.label.pt;
+                const linesHtml = sec.lines.map(line => {
+                    const noteMidi = line.noteMidi + state.semitoneShift + part.offset;
+                    const noteLabel = formatMidiNote(noteMidi);
+                    const chordLine = buildChordRow(line.chords, state.semitoneShift);
+                    const cueText = line.cue[state.lang] || line.cue.pt;
+
+                    // Tradução e pronúncia para músicas internacionais ou apoio multilíngue
+                    let extraHtml = '';
+                    if (state.showTranslation) {
+                        const partsExtra = [];
+                        if (line.pronunciation && song.songLang !== state.lang) {
+                            partsExtra.push(`<span class="text-amber-600 dark:text-amber-400 font-semibold">${tr.pronunciationLabel}:</span> <span class="font-mono text-xs sm:text-sm">${line.pronunciation}</span>`);
+                        }
+                        const transText = line.translation ? (line.translation[state.lang] || '') : '';
+                        if (transText && song.songLang !== state.lang) {
+                            partsExtra.push(`<span class="text-sky-600 dark:text-sky-400 font-semibold">${tr.translationLabel}:</span> <span class="italic text-slate-600 dark:text-slate-300">${transText}</span>`);
+                        }
+                        if (partsExtra.length > 0) {
+                            extraHtml = `<div class="mt-1.5 pl-3 border-l-2 border-sky-500/40 text-[0.82em] space-y-0.5">${partsExtra.map(p => `<div>${p}</div>`).join('')}</div>`;
+                        }
+                    }
+
+                    return `
+                        <div
+                            onclick="playNotes([${noteMidi}], 1.1); showToast('${tr.toastNotePlayed}: ${noteLabel}')"
+                            class="group cursor-pointer rounded-xl p-3 -mx-3 hover:bg-slate-100/80 dark:hover:bg-stage-800/70 transition border border-transparent hover:border-slate-200 dark:hover:border-slate-700/80">
+                            <div class="flex flex-wrap items-center gap-2 mb-1">
+                                <span class="text-[11px] font-bold px-2 py-0.5 rounded-md border ${cueStyles[line.cueType] || cueStyles.breath}">${cueText}</span>
+                                <span class="text-[11px] font-mono font-bold text-slate-400 group-hover:text-amber-500 transition">🔊 ${noteLabel}</span>
+                            </div>
+                            ${state.showChords && chordLine ? `<pre class="font-mono font-bold text-amber-600 dark:text-amber-400 text-[0.86em] leading-snug select-none overflow-x-auto">${chordLine}</pre>` : ''}
+                            <p class="font-semibold text-slate-900 dark:text-slate-100 leading-relaxed">${line.text}</p>
+                            ${extraHtml}
+                        </div>
+                    `;
+                }).join('');
+
+                return `
+                    <div class="space-y-3">
+                        <h3 class="text-xs font-extrabold uppercase tracking-widest text-slate-400 dark:text-slate-500 border-b border-slate-200 dark:border-slate-800 pb-1.5">${secLabel}</h3>
+                        <div class="space-y-2">${linesHtml}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderAll() {
+            applyStaticTranslations();
+            renderVoices();
+            renderHarmonyParts();
+            renderStep1Status();
+            renderCatalog();
+            renderLyricsStage();
+        }
+
+        /**
+         * 9. HANDLERS DE INTERAÇÃO
+         */
+        function onSelectVoice(voiceId) {
+            state.selectedVoiceId = voiceId;
+            const song = getCurrentSong();
+            const voice = getCurrentVoice();
+            const part = getCurrentPart();
+            state.semitoneShift = calculateBestShift(song, voice);
+            renderAll();
+
+            const startMidi = song.startMidi + state.semitoneShift + part.offset;
+            playNotes([startMidi], 0.9);
+            showToast(`${t().voices[voiceId].name} • ${formatMidiNote(startMidi)}`);
+        }
+
+        function onSelectPart(partId) {
+            state.selectedPartId = partId;
+            const song = getCurrentSong();
+            const part = getCurrentPart();
+            renderHarmonyParts();
+            renderStep1Status();
+            renderLyricsStage();
+
+            const startMidi = song.startMidi + state.semitoneShift + part.offset;
+            playNotes([startMidi], 0.9);
+            showToast(`${t().parts[partId]} • ${formatMidiNote(startMidi)}`);
+        }
+
+        function onSelectCategory(catId) {
+            state.selectedCategory = catId;
+            renderCatalog();
+        }
+
+        function onSelectSong(songId) {
+            state.currentSongId = songId;
+            const song = getCurrentSong();
+            const voice = getCurrentVoice();
+            state.semitoneShift = calculateBestShift(song, voice);
+            renderAll();
+            showToast(song.title);
+        }
+
+        function adjustShift(delta) {
+            state.semitoneShift = Math.max(-14, Math.min(14, state.semitoneShift + delta));
+            const song = getCurrentSong();
+            const part = getCurrentPart();
+            renderStep1Status();
+            renderLyricsStage();
+            const startMidi = song.startMidi + state.semitoneShift + part.offset;
+            playNotes([startMidi], 0.75);
+        }
+
+        function toggleAutoScroll() {
+            state.isAutoScrolling = !state.isAutoScrolling;
+            const btn = document.getElementById('btn-autoscroll');
+            const playIcon = document.getElementById('icon-scroll-play');
+            const pauseIcon = document.getElementById('icon-scroll-pause');
+            const label = document.getElementById('ui-autoscroll-label');
+
+            if (state.isAutoScrolling) {
+                btn.classList.replace('bg-emerald-600', 'bg-rose-600');
+                btn.classList.replace('hover:bg-emerald-500', 'hover:bg-rose-500');
+                playIcon.classList.add('hidden');
+                pauseIcon.classList.remove('hidden');
+                label.textContent = t().autoscrollStop;
+
+                const bpm = getCurrentSong().bpm || 80;
+                const pxPerTick = Math.max(0.45, (bpm / 80) * 0.75);
+                state.scrollTimer = setInterval(() => {
+                    window.scrollBy({ top: pxPerTick, behavior: 'instant' });
+                }, 40);
+            } else {
+                btn.classList.replace('bg-rose-600', 'bg-emerald-600');
+                btn.classList.replace('hover:bg-rose-500', 'hover:bg-emerald-500');
+                playIcon.classList.remove('hidden');
+                pauseIcon.classList.add('hidden');
+                label.textContent = t().autoscroll;
+                clearInterval(state.scrollTimer);
+            }
+        }
+
+        // Eventos do Cabeçalho e Controles
+        document.querySelectorAll('.lang-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.lang = btn.dataset.lang;
+                renderAll();
+                showToast(t().toastLangChanged);
+            });
+        });
+
+        document.getElementById('btn-toggle-notation').addEventListener('click', () => {
+            state.useSolfege = !state.useSolfege;
+            renderAll();
+            showToast(state.useSolfege ? t().toastNotationSolfege : t().toastNotationCipher);
+        });
+
+        document.getElementById('btn-toggle-theme').addEventListener('click', () => {
+            document.documentElement.classList.toggle('dark');
+        });
+
+        document.getElementById('btn-play-start').addEventListener('click', () => {
+            const song = getCurrentSong();
+            const part = getCurrentPart();
+            playNotes([song.startMidi + state.semitoneShift + part.offset], 1.4);
+            pulseElement('btn-play-start');
+        });
+
+        document.getElementById('btn-play-peak').addEventListener('click', () => {
+            const song = getCurrentSong();
+            const part = getCurrentPart();
+            playNotes([song.maxMidi + state.semitoneShift + part.offset], 1.4);
+            pulseElement('btn-play-peak');
+        });
+
+        document.getElementById('btn-play-chord').addEventListener('click', () => {
+            const song = getCurrentSong();
+            const root = song.originalRootMidi + state.semitoneShift;
+            const third = song.mode === 'minor' ? 3 : 4;
+            playNotes([root, root + third, root + 7], 1.7, 0.09);
+            pulseElement('btn-play-chord');
+        });
+
+        document.getElementById('btn-fewer-semitone').addEventListener('click', () => adjustShift(-1));
+        document.getElementById('btn-higher-semitone').addEventListener('click', () => adjustShift(1));
+        document.getElementById('btn-reset-shift').addEventListener('click', () => {
+            state.semitoneShift = calculateBestShift(getCurrentSong(), getCurrentVoice());
+            renderAll();
+        });
+
+        document.getElementById('search-song-input').addEventListener('input', (e) => {
+            state.searchQuery = e.target.value;
+            renderCatalog();
+        });
+
+        document.getElementById('btn-filter-comfortable').addEventListener('click', () => {
+            state.onlyComfortable = !state.onlyComfortable;
+            const btn = document.getElementById('btn-filter-comfortable');
+            const dot = document.getElementById('comfort-filter-indicator');
+            if (state.onlyComfortable) {
+                btn.classList.add('border-emerald-500', 'bg-emerald-500/10', 'text-emerald-700', 'dark:text-emerald-300');
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+            } else {
+                btn.classList.remove('border-emerald-500', 'bg-emerald-500/10', 'text-emerald-700', 'dark:text-emerald-300');
+                dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+            }
+            renderCatalog();
+        });
+
+        document.getElementById('btn-toggle-chords').addEventListener('click', () => {
+            state.showChords = !state.showChords;
+            document.getElementById('chords-status-dot').className = state.showChords
+                ? 'w-2 h-2 rounded-full bg-amber-500'
+                : 'w-2 h-2 rounded-full bg-slate-400';
+            renderLyricsStage();
+        });
+
+        document.getElementById('btn-toggle-translation').addEventListener('click', () => {
+            state.showTranslation = !state.showTranslation;
+            document.getElementById('translation-status-dot').className = state.showTranslation
+                ? 'w-2 h-2 rounded-full bg-sky-500'
+                : 'w-2 h-2 rounded-full bg-slate-400';
+            renderLyricsStage();
+        });
+
+        document.getElementById('btn-font-smaller').addEventListener('click', () => {
+            state.fontSizeRem = Math.max(0.9, +(state.fontSizeRem - 0.1).toFixed(2));
+            document.getElementById('song-lyrics-body').style.fontSize = `${state.fontSizeRem}rem`;
+        });
+
+        document.getElementById('btn-font-larger').addEventListener('click', () => {
+            state.fontSizeRem = Math.min(1.65, +(state.fontSizeRem + 0.1).toFixed(2));
+            document.getElementById('song-lyrics-body').style.fontSize = `${state.fontSizeRem}rem`;
+        });
+
+        document.getElementById('btn-autoscroll').addEventListener('click', toggleAutoScroll);
+
+        // Modal Pedir Música
+        const modal = document.getElementById('request-modal');
+        document.getElementById('btn-open-request').addEventListener('click', () => {
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        });
+        function closeRequestModal() {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+        document.getElementById('btn-close-request').addEventListener('click', closeRequestModal);
+        document.getElementById('btn-cancel-request').addEventListener('click', closeRequestModal);
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) closeRequestModal();
+        });
+
+        document.getElementById('request-song-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const title = document.getElementById('req-title').value.trim();
+            if (!title) return;
+            e.target.reset();
+            closeRequestModal();
+            showToast(`${t().toastRequestSent} (${title})`);
+        });
+
+        // Inicialização
+        renderAll();
+    </script>
+</body>
+</html>
